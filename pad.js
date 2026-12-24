@@ -45,19 +45,37 @@ function feel(acc,rot,t){
  /* Tilt: right edge down is +1 */
  const m=Math.hypot(...grav)||1,tilt=Math.round(clamp(-grav[0]/m*1.5,-1,1)*10)/10;
  if(tilt!==st.tilt){st.tilt=tilt;push()}
- peak.push([t,acc,rot]);while(peak.length&&t-peak[0][0]>600)peak.shift();
+ peak.push([t,acc,rot]);while(peak.length&&t-peak[0][0]>1000)peak.shift();
+ meter(Math.max(acc/25,rot/700));
  const mode=tv?.scr==='play'&&mine()?tv.mode:'';
  if(st.hold){const l=Math.round(arm()*20)/20;if(l!==st.live){st.live=l;fillZone(l);push()}return}
- if(mode==='throw'||mode==='golf'||!mode||mode==='box'&&guard)return;
- const lo=mode==='box'?.75:1,hot=acc>12*lo||rot>330*lo;
+ if(mode==='throw'||mode==='golf')return freeSwing(acc,rot,t);
+ if(!mode||mode==='box'&&guard)return;
+ const lo=mode==='box'?.75:1,hot=acc>9*lo||rot>240*lo;
  if(hot&&armed&&t>cool){
   /* Fire a moment after the start of the swing, so its strength is known but the delay is not felt */
   armed=false;cool=t+(mode==='box'?230:420);
   setTimeout(()=>{const w=peak.filter(p=>p[0]>=t-20),A=Math.max(...w.map(p=>p[1])),R=Math.max(...w.map(p=>p[2]));
-   act('swing',clamp(Math.max((A-9)/24,(R-250)/700),.12,1),st.tilt)},55);
+   act('swing',clamp(Math.max((A-6)/24,(R-170)/720),.12,1),st.tilt)},55);
  }
- if(acc<6*lo&&rot<200*lo)armed=true;
+ if(acc<6.5*lo&&rot<180*lo||t>cool+450)armed=true;
 }
+/* Bowling and golf without holding the button: take the strongest moment once the arm has come to rest, so the
+   backswing doesn't count as the shot */
+let run=null,restFrom=0,modeAt=0;
+function freeSwing(acc,rot,t){
+ if(t-modeAt<900)return;
+ const v=clamp(Math.max((acc-3)/17,(rot-80)/470));
+ if(!run){if(v>.3){run={top:v};restFrom=0}return}
+ run.top=Math.max(run.top,v);
+ const l=Math.round(run.top*20)/20;if(l!==st.live){st.live=l;fillZone(l);push()}
+ if(v>.12)restFrom=0;else if(!restFrom)restFrom=t;
+ else if(t-restFrom>220){const p=run.top;run=null;st.live=0;fillZone(0);modeAt=t;act('swing',p,st.tilt)}
+}
+/* A bar on the phone that jumps when it moves, so it is plain whether the phone is being felt */
+let barAt=0,barV=0;
+function meter(v){const t=performance.now();barV=Math.max(clamp(v),barV*.93);if(t-barAt<50)return;barAt=t;const i=el.querySelector('#feel i');if(i)i.style.width=barV*100+'%'}
+const feelBar=()=>motion==='on'?'<div id="feel"><span>Phone movement</span><b><i></i></b></div>':'';
 /* Strength of an arm swing while the button is held: the best of the last moment */
 const arm=()=>Math.min(1,peak.reduce((m,[,a,r])=>Math.max(m,(a-3)/17,(r-80)/470),0));
 function act(k,p,s=0){st.act={n:st.act.n+1,k,p:Math.round(p*100)/100,s:Math.round(s*100)/100};push(true);navigator.vibrate?.(18);flash()}
@@ -83,13 +101,14 @@ async function startMotion(ask){
 }
 
 /* ---- What to show ---- */
+const motBtn=()=>motion==='denied'||motion==='none'?'<button id="mot" style="background:var(--sun)">Turn on motion</button>':'';
 const mine=()=>tv?.turn?.find(t=>t.pid===me.pid);
 let guard=false;
 function fillZone(v){const i=el.querySelector('#zone>i');if(i)i.style.height=v*100+'%'}
 function flash(){const z=el.querySelector('#zone');if(z&&!z.dataset.hold){z.classList.add('down');setTimeout(()=>z.classList.remove('down'),160)}}
 const chars=sel=>`<div class="chars" role="group" aria-label="Your character">${SP.chars.map((_,i)=>`<button data-char="${i}" aria-pressed="${i===sel}" aria-label="Character ${i+1}">${SP.face(i)}</button>`).join('')}</div>`;
 const bar=(btn='')=>{const t=mine()||{n:me.n,c:me.c};return`<div class="bar"><span class="dot">${SP.face(t.c)}</span><span>${SP.esc(SP.name(t.n))}</span>${btn}</div>`};
-const motionNote=()=>motion==='on'?'':motion==='denied'?'Movement is turned off for this page, so swipe to swing instead. To turn it on, allow motion for this page in your browser and reload.':motion==='none'?"This browser can't feel the phone move, so swipe to swing. Safari on an iPhone or Chrome on Android can.":'';
+const motionNote=()=>motion==='on'?'':motion==='denied'?(flip<0?'Motion is blocked for this page. Close Safari completely, open the page again and tap Allow when it asks. Until then, swipe to swing.':'Motion is blocked for this page. Allow motion sensors in the browser\'s settings for this site, then try again. Until then, swipe to swing.'):motion==='none'?"This browser can't feel the phone move, so swipe to swing. Tap the button to try again, or open the page in Safari on an iPhone or Chrome on Android.":'';
 
 const codeBox=()=>`<input type="text" id="cd" maxlength="5" placeholder="Code on the TV" aria-label="Code on the TV" autocomplete="off" autocapitalize="characters" value="${SP.esc(Arcade.code)}">`;
 function paint(force){
@@ -97,7 +116,7 @@ function paint(force){
  document.getElementById('swap').hidden=joined||el.hidden;
  if(!force&&scr===view){hint();return}
  if(scr==='join'&&view==='join'&&!force)return;
- view=scr;st.hold=false;guard=false;
+ view=scr;st.hold=false;guard=false;run=null;st.live=0;modeAt=performance.now();
  el.className=scr.startsWith('play')?'play':'';
  el.style.setProperty('--pc',joined?SP.char(mine()?.c??me.c).c:'#0a8f9c');
  if(scr==='join'||scr==='edit'){
@@ -109,18 +128,18 @@ function paint(force){
    :`<button class="main" id="join">${back?'Motion is on. Tap to join':'Join the game'}</button><p>Your browser may ask to use motion. Allow it so the game can feel your swing.</p>`}</div>`;
  }else if(scr==='nonet')el.innerHTML=bar()+`<div class="panel"><h2>Can't reach the TV</h2><p>This browser can't connect to other devices. Open the page in Safari or Chrome.</p></div>`;
  else if(scr.startsWith('notv'))el.innerHTML=bar('<button id="edit">Edit player</button>')+`<div class="panel"><h2>${net.why==='notv'?'No game with that code':'Connecting to the TV'}</h2><p>${net.why==='notv'?'Check the code on the TV, or scan it again. This phone keeps trying.':'This takes a few seconds. If it goes on, put the phone and the TV on the same Wi-Fi.'}</p>${codeBox()}<p>${motionNote()}</p></div>`;
- else if(tv.scr==='lobby')el.innerHTML=bar('<button id="edit">Edit player</button>')+`<div class="panel"><h2>Pick a sport</h2><div class="pick">${SP.list.map(s=>`<button data-go="${s.id}" style="background:var(--mist)">${s.art}${s.name}</button>`).join('')}</div><div class="seg" style="grid-template-columns:1fr 1fr"><button data-len="0" aria-pressed="${!tv.long}">Quick game</button><button data-len="1" aria-pressed="${!!tv.long}">Full game</button></div><p>${motionNote()||'Hold the phone tightly and check there is space around you.'}</p></div>`;
+ else if(tv.scr==='lobby')el.innerHTML=bar('<button id="edit">Edit player</button>')+`<div class="panel"><h2>Pick a sport</h2><div class="pick">${SP.list.map(s=>`<button data-go="${s.id}" style="background:var(--mist)">${s.art}${s.name}</button>`).join('')}</div><div class="seg" style="grid-template-columns:1fr 1fr"><button data-len="0" aria-pressed="${!tv.long}">Quick game</button><button data-len="1" aria-pressed="${!!tv.long}">Full game</button></div><p>${motionNote()||'Hold the phone tightly and check there is space around you.'}</p>${feelBar()}${motBtn()}</div>`;
  else if(tv.scr==='end'||tv.scr==='wait')el.innerHTML=bar()+`<div class="panel"><h2>${tv.scr==='end'?'Good game!':'Paused'}</h2>${tv.scr==='end'?'<button class="main" data-nav="again">Play again</button>':'<p>Waiting for a player to come back.</p>'}<button data-nav="other" style="background:var(--mist)">Choose another sport</button></div>`;
  else{
   const quit='<button id="quitp">Quit</button>',m=tv.mode,hold=(h,p)=>`<div id="zone" data-hold="1"><i></i><h2>${h}</h2><p>${p}</p></div>`;
   const range=(i,l)=>`<label><span>${l}</span><input type="range" data-aim="${i}" min="-1" max="1" step="0.02" value="${st.aim[i]}"></label>`;
   let b;
   if(!mine())b=`<div id="zone"><h2>Watch the TV</h2><p id="ph"></p></div>`;
-  else if(m==='throw')b=range(0,'Where to stand')+range(1,'Where to aim')+(motion==='on'?hold('Hold, swing, let go','Swing your arm like a real bowl and lift your thumb as it comes forward. Tilt the phone to add spin.'):hold('Swipe up to bowl','A faster swipe is a faster ball. Swipe at an angle to add spin.'));
-  else if(m==='golf')b=range(1,'Where to aim')+(motion==='on'?hold('Hold, swing, let go','Lift your thumb as the club comes through. Match the line on the TV.'):hold('Swipe up to swing','A faster swipe hits further. Match the line on the TV.'));
+  else if(m==='throw')b=range(0,'Where to stand')+range(1,'Where to aim')+(motion==='on'?hold('Hold, swing, let go','Hold here, swing your arm like a real bowl, and lift your thumb as it comes forward. Or just swing and stop.'):hold('Swipe up to bowl','A faster swipe is a faster ball. Swipe at an angle to add spin.'));
+  else if(m==='golf')b=range(1,'Where to aim')+(motion==='on'?hold('Hold, swing, let go','Lift your thumb as the club comes through, or just swing and stop. Match the line on the TV.'):hold('Swipe up to swing','A faster swipe hits further. Match the line on the TV.'));
   else if(m==='box')b=`<div id="zone" data-hold="1"><h2>${motion==='on'?'Punch!':'Tap to punch'}</h2><p>${motion==='on'?'Jab with the phone. Rest your thumb here to guard. Tilt left or right to dodge.':'Tap here to punch.'}</p></div>${motion==='on'?'':'<div class="two"><button data-lean="-1">Dodge left</button><button data-lean="1">Dodge right</button><button id="grd" style="grid-column:1/3">Hold to guard</button></div>'}`;
   else b=`<div id="zone"><h2>${motion==='on'?'Swing the phone':'Swipe or tap to swing'}</h2><p id="ph"></p></div>`;
-  el.innerHTML=bar(quit)+b;
+  el.innerHTML=bar(quit)+b+(mine()?feelBar()+motBtn():'');
   wire(m);
  }
  hint();push(true);
@@ -164,6 +183,7 @@ el.addEventListener('click',e=>{
  if(d.sens){me.sens=+d.sens;keep();paint(true)}
  if(d.drop){me.extra.splice(d.drop,1);keep();paint(true)}
  if(b.id==='add'){const used=[me.c,...me.extra.map(p=>p.c)];me.extra.push({n:'Player '+(me.extra.length+2),c:[0,1,2,3,4,5,6,7].find(c=>!used.includes(c))});keep();paint(true)}
+ if(b.id==='mot'){startMotion(true);b.textContent='Checking…'}
  if(b.id==='edit'){editing=true;paint(true)}
  if(b.id==='done'){editing=false;paint(true)}
  if(b.id==='join'){
