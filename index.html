@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Swing Party</title>
+<meta name="description" content="Bowling, tennis, home runs, golf and boxing on your TV, with your phones as the controllers. Free, no app and no sign-up.">
+<meta property="og:title" content="Swing Party"><meta property="og:image" content="cover.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ff5a1f'/%3E%3Ccircle cx='12' cy='11' r='2.500' fill='%2314213d'/%3E%3Ccircle cx='19' cy='10' r='2.500' fill='%2314213d'/%3E%3Ccircle cx='17' cy='17' r='2.500' fill='%2314213d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="Game view" hidden></canvas>
+
+<div id="tv" hidden>
+  <div id="lobby">
+    <div class="head"><h1>Swing Party</h1><p id="tline">Your phone is the racket, the ball, the bat, the club and the glove.</p><div id="who"></div></div>
+    <div class="join">
+      <div id="qr"></div>
+      <div><h2>Join with a phone</h2>
+      <p id="jtext">Point the phone's camera at the code and open the link. No app and no sign-up.</p>
+      <p id="jcode" hidden>Or open this page on the phone and type <b id="code"></b></p>
+      <p id="net" role="status">Getting ready for phones…</p></div>
+    </div>
+    <div id="sports"></div>
+    <div class="opts"><button id="len"></button><button id="here"></button><button id="mute"></button><button id="full" hidden>Full screen</button></div>
+  </div>
+  <div id="hud" hidden>
+    <div id="top"><div id="board"></div><div id="hint"></div></div>
+    <div id="pop" aria-live="polite"><b></b><span></span></div>
+    <div id="meter" hidden><i id="fill"></i><u id="need"></u></div>
+    <button id="quit">Quit</button>
+    <div id="keys" hidden><button data-k="ArrowLeft" aria-label="Left">◀</button><button data-k=" " id="kswing">Hold and release</button><button data-k="ArrowRight" aria-label="Right">▶</button><button data-k="ArrowDown" id="kguard">Guard</button></div>
+  </div>
+  <div id="end" hidden><div class="card"><h2 id="etitle"></h2><div id="erows"></div><p id="etro"></p><div class="opts"><button id="again">Play again</button><button id="other">Choose another sport</button></div></div></div>
+  <div id="wait" hidden><div class="card"><h2 id="wtitle"></h2><p id="wtext"></p><div class="opts"><button id="wback">Back to the sports</button></div></div></div>
+</div>
+
+<div id="pad" hidden></div>
+<button id="swap" hidden>Show the game on this screen instead</button>
+
+<script src="lib/peerjs.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="link.js"></script>
+<script>const SP={sports:{}}</script>
+<script src="shared.js"></script>
+<script src="pad.js"></script>
+<script src="lib/three.min.js" defer></script>
+<script src="light.js" defer></script>
+<script src="engine.js" defer></script>
+<script src="people.js" defer></script>
+<script src="nature.js" defer></script>
+<script src="venues.js" defer></script>
+<script src="turns.js" defer></script>
+<script src="versus.js" defer></script>
+<script src="tv.js" defer></script>
+</body>
+</html>
